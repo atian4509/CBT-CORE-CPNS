@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CBT Core</title>
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="css/style.css" rel="stylesheet">
+</head>
+<body>
+<div id="ld" class="ld"><div class="spin"></div></div>
+<div id="bar" class="bar"></div>
+<div id="toast" class="toast-x" role="alert"></div>
+<div id="dlg" class="dlg" hidden>
+  <div class="gl p-4"><h5 id="dT"></h5><p id="dB" class="mut"></p>
+    <div class="d-flex gap-2 justify-content-end"><button class="btn-g" onclick="dlgClose()">Batal</button><button class="btn-p" id="dOk">Ya, lanjutkan</button></div></div>
+</div>
+
+<input type="file" id="fi" accept=".xlsx,.xls,.csv" hidden onchange="fileChosen(this)">
+<div id="frm" class="dlg" hidden><div class="gl p-4 w-100"><h5 id="fT"></h5><div id="fB"></div>
+  <div class="d-flex gap-2 justify-content-end mt-3"><button class="btn-g" onclick="$('frm').hidden=true">Batal</button><button class="btn-p" id="fOk">Simpan</button></div></div></div>
+
+<div id="wm" class="wm" aria-hidden="true"></div>
+<div id="wrn" class="dlg" hidden style="z-index:110"><div class="gl p-4 text-center"><div class="logo er"><i class="bi bi-exclamation-triangle"></i></div><h4 id="wT"></h4><p id="wB" class="mut"></p><button class="btn-p w-100" id="wOk">Saya mengerti, kembali ke ujian</button></div></div>
+<div id="lck" class="dlg" hidden style="z-index:120;background:var(--bg1)"><div class="gl p-4 text-center"><div class="logo er"><i class="bi bi-lock-fill"></i></div><h3>Ujian Dikunci</h3><p class="mut">Pelanggaran terdeteksi berulang kali. Hubungi pengawas agar kunci dibuka. Waktu ujian tetap berjalan.</p><button class="btn-p w-100" onclick="mulai()">Periksa Status Kunci</button><button class="btn-g w-100 mt-2" onclick="logout()">Keluar</button></div></div>
+
+<!-- LOGIN -->
+<section id="v-login" class="view center" hidden>
+  <form class="gl login" onsubmit="doLoginUI(event)">
+    <div class="logo"><i class="bi bi-journal-check"></i></div>
+    <h2>CBT CORE</h2>
+    <div class="sch" id="lsch" hidden></div><p class="mut">Computer Assisted Test · Seleksi Kompetensi Dasar</p>
+    <div class="tabs"><button type="button" class="on" data-t="siswa" onclick="setTipe('siswa')">Peserta</button><button type="button" data-t="staf" onclick="setTipe('staf')">Admin &amp; Operator</button></div>
+    <label for="un" id="lu">Email / Nomor Peserta</label><input id="un" required autocomplete="username">
+    <label for="pw">Kata sandi</label><input id="pw" type="password" required autocomplete="current-password">
+    <button class="btn-p w-100 mt-3" id="lb">Masuk ke Sistem <i class="bi bi-arrow-right"></i></button>
+    <p class="mut small mt-3 mb-0" id="ldf" hidden>Belum punya akun? <a href="#" onclick="bukaDaftar(event)">Daftar di sini</a></p>
+    <p class="mut small mt-2 mb-0">Demo peserta: ahmad@contoh.id / 891024</p>
+  </form>
+</section>
+
+<!-- DAFTAR PESERTA (verifikasi email) -->
+<section id="v-daftar" class="view center" hidden>
+  <form class="gl login" id="dfForm" onsubmit="daftarKirimUI(event)">
+    <div class="logo"><i class="bi bi-person-plus"></i></div>
+    <h2>Daftar Peserta Ujian</h2><p class="mut">Isi data berikut. Kode verifikasi akan dikirim ke email Anda.</p>
+    <label for="d_nama">Nama lengkap</label><input id="d_nama" required maxlength="80" autocomplete="name">
+    <label for="d_inst">Instansi</label><input id="d_inst" required maxlength="100" list="dl_inst" autocomplete="organization" placeholder="mis. Kementerian / Pemda / Perusahaan"><datalist id="dl_inst"></datalist>
+    <label for="d_email">Email</label><input id="d_email" type="email" required maxlength="120" autocomplete="email">
+    <label for="d_pw">Kata sandi (min. 6 karakter)</label><input id="d_pw" type="password" required minlength="6" maxlength="64" autocomplete="new-password">
+    <button class="btn-p w-100 mt-3" id="dfb">Kirim Kode Verifikasi <i class="bi bi-envelope"></i></button>
+    <button type="button" class="btn-g w-100 mt-2" onclick="view('v-login')">Kembali ke halaman masuk</button>
+  </form>
+  <form class="gl login" id="dvForm" onsubmit="daftarVerifUI(event)" hidden>
+    <div class="logo"><i class="bi bi-envelope-check"></i></div>
+    <h2>Verifikasi Email</h2><p class="mut" id="dvInfo"></p>
+    <label for="d_kode">Kode 6 digit</label><input id="d_kode" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code">
+    <button class="btn-p w-100 mt-3" id="dvb">Verifikasi &amp; Daftar</button>
+    <button type="button" class="btn-g w-100 mt-2" onclick="daftarUlang()">Ubah data / kirim ulang kode</button>
+  </form>
+</section>
+
+<!-- PESERTA: INPUT TOKEN -->
+<section id="v-gate" class="view center" hidden>
+  <div class="gl gate">
+    <div class="d-flex justify-content-between align-items-start">
+      <div><b id="gN"></b><div class="mut small" id="gK"></div></div>
+      <button class="btn-g" onclick="logout()" aria-label="Keluar"><i class="bi bi-box-arrow-right"></i></button>
+    </div>
+    <h3 class="mt-4">Masukkan Token Ujian</h3><p class="mut">Minta 6 karakter token dari pengawas ruangan.</p>
+    <p class="small mut"><i class="bi bi-shield-lock"></i> Mode anti-curang aktif: ujian berjalan dalam layar penuh. Pindah tab/keluar layar dicatat, dan pelanggaran ke-3 mengunci ujian. Urutan soal: TWK → TIU → TKP.</p>
+    <input id="tk" maxlength="6" class="tok" placeholder="SKD24A" autocomplete="off" aria-label="Token ujian">
+    <button class="btn-p w-100 mt-3" onclick="cekTokenUI()">Periksa Token</button>
+    <div id="gI" class="mt-3"></div>
+  </div>
+</section>
+
+<!-- PESERTA: RUANG UJIAN -->
+<section id="v-exam" class="view" hidden>
+  <header class="exh gl"><div><b id="eM"></b><div class="mut small" id="eS"></div></div>
+    <div class="timer"><i class="bi bi-stopwatch"></i> <span id="eT">00:00:00</span></div></header>
+  <div class="row g-3 p-3 m-0">
+    <div class="col-lg-8">
+      <div class="gl p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3"><b id="qNo"></b><span class="pill" id="qB"></span></div>
+        <div id="qTx" class="qtx"></div>
+        <img id="qImg" class="qimg" hidden alt="Gambar soal">
+        <div id="qOp"></div>
+        <div class="d-flex justify-content-between flex-wrap gap-2 mt-3">
+          <label class="chk"><input type="checkbox" id="qR" onchange="ragu()"> Tandai ragu-ragu</label>
+          <span class="mut small" id="eSv"></span>
+        </div>
+      </div>
+      <div class="d-flex justify-content-between flex-wrap gap-2 mt-3">
+        <button class="btn-g" onclick="nav(-1)"><i class="bi bi-arrow-left"></i> Sebelumnya</button>
+        <div class="d-flex gap-2"><button class="btn-p" onclick="nav(1)">Selanjutnya <i class="bi bi-arrow-right"></i></button><button class="btn-ok" onclick="confirmFinish()">Selesaikan</button></div>
+      </div>
+    </div>
+    <div class="col-lg-4"><div class="gl p-3"><b>Navigasi Nomor Soal</b> <span class="mut small">(hijau = terjawab, kuning = ragu-ragu)</span><div id="qGrid" class="grid"></div><div class="mut small" id="qSt"></div></div></div>
+  </div>
+</section>
+
+<!-- PESERTA: HASIL -->
+<section id="v-result" class="view center" hidden>
+  <div class="gl gate text-center">
+    <div class="logo ok"><i class="bi bi-check2-circle"></i></div>
+    <h3>Ujian Berhasil Diserahkan</h3><p class="mut">Jawaban Anda tersimpan di database pusat.</p>
+    <div class="mut small">Total skor</div><div class="big" id="rN">0</div><div id="rV" class="pill"></div>
+    <div class="tw mt-3"><table class="rt"><thead><tr><th>Subtes</th><th>Skor</th><th>Passing Grade</th><th>Status</th></tr></thead><tbody id="rDet"></tbody></table></div>
+    <button class="btn-p w-100 mt-4" onclick="logout()">Keluar &amp; Kembali ke Login</button>
+  </div>
+</section>
+
+<!-- ADMIN / OPERATOR -->
+<section id="v-staff" class="view" hidden>
+  <aside class="side gl" id="side">
+    <div class="brand"><div class="logo sm"><i class="bi bi-journal-check"></i></div><div><b>CBT CORE</b><div class="mut small" id="bsub">COMPUTER ASSISTED TEST</div></div></div>
+    <nav id="nav"></nav>
+    <div class="side-f"><button class="btn-g w-100 mb-2" onclick="theme()"><i class="bi bi-moon-stars"></i> Tema</button><button class="btn-g w-100" onclick="logout()"><i class="bi bi-box-arrow-left"></i> Keluar</button></div>
+  </aside>
+  <main class="main">
+    <div class="top">
+      <button class="btn-g d-lg-none" onclick="$('side').classList.toggle('open')" aria-label="Menu"><i class="bi bi-list"></i></button>
+      <div class="flex-grow-1"><h1 id="pT">OVERVIEW</h1><p class="mut m-0" id="pS"></p></div>
+      <button class="btn-g" onclick="go(S.page)"><i class="bi bi-arrow-repeat"></i> Muat ulang</button>
+    </div>
+    <div id="pg"></div>
+    <footer class="foot gl"><span class="mut small"><i class="bi bi-stars"></i> Data diperbarui otomatis dari database Supabase</span><span class="mut small d-none d-md-inline">Integritas, Kejujuran &amp; Kecepatan adalah Fondasi Ujian CBT Core</span></footer>
+  </main>
+</section>
+
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
