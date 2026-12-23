@@ -87,3 +87,6 @@ textarea{width:100%;padding:.7rem .9rem;border-radius:12px;border:1px solid var(
 .s-Memenuhi{background:rgba(52,211,153,.18);color:var(--ok)}.s-Tidak{background:rgba(251,113,133,.18);color:var(--er)}
 .rt{width:100%;font-size:.9rem}.rt td,.rt th{padding:.5rem .4rem;text-align:center}.rt td:first-child,.rt th:first-child{text-align:left}
 .pill.ok{background:rgba(52,211,153,.2);color:var(--ok)}.pill.er{background:rgba(251,113,133,.2);color:var(--er)}
+
+/* kolom Aksi selalu terlihat saat tabel lebar digulir */
+.tw th.ak,.tw td.nw{position:sticky;right:0;background:var(--bg2);box-shadow:-8px 0 12px -8px rgba(0,0,0,.45)}
