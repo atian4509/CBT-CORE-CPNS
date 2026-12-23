@@ -187,22 +187,26 @@ const TB = {
 };
 function table(p, d) {
   const act = !!ACT[p]; let rows = p === 'pelanggaran' ? d.rows.slice().reverse() : d.rows;
-  if (p === 'monitoring') rows = rows.filter(r => r[d.cols.indexOf('Status')] === 'Mengerjakan');
+  if (p === 'monitoring') { // hanya peserta yang sedang mengerjakan, dengan kolom yang relevan
+    rows = rows.filter(r => r[d.cols.indexOf('Status')] === 'Mengerjakan');
+    const pick = ['ID_Sesi', 'NISN', 'Nama', 'Status', 'WaktuMulai'].map(c => d.cols.indexOf(c)).filter(i => i > -1);
+    rows = rows.map(r => pick.map(i => r[i])); d = Object.assign({}, d, { cols: pick.map(i => d.cols[i]) });
+  }
   S.rows = rows; S.cols = d.cols;
   $('pg').innerHTML = `<div class="gl cd"><div class="d-flex gap-2 mb-3 flex-wrap align-items-center"><input id="sq" placeholder="Cari data…" aria-label="Cari" oninput="srch('${p}')" style="max-width:300px"><span class="mut small" id="cnt"></span>
   <span class="ms-auto d-flex gap-2 flex-wrap">${(TB[p] || []).filter(b => !b[3] || S.u.peran === 'Admin').map(b => `<button class="btn-g act" onclick="${b[2]}"><i class="bi ${b[0]}"></i> ${b[1]}</button>`).join('')}</span></div>
-  <div class="tw"><table><thead><tr>${d.cols.map(c => `<th>${esc(LBL[c] || c)}</th>`).join('')}${act ? '<th>Aksi</th>' : ''}</tr></thead><tbody id="tb"></tbody></table></div></div>`;
+  <div class="tw"><table><thead><tr>${d.cols.map(c => `<th>${esc(LBL[c] || c)}</th>`).join('')}${act ? '<th class="ak">Aksi</th>' : ''}</tr></thead><tbody id="tb"></tbody></table></div></div>`;
   tbody(p);
 }
 let _st; const srch = p => { clearTimeout(_st); _st = setTimeout(() => tbody(p), 250); }; // debounce pencarian
-const ACT = { siswa: [['del', 'Hapus', 1]], guru: [['edit', 'Edit'], ['del', 'Hapus', 1]], sesi: [['edit', 'Edit'], ['tog', ''], ['acak', 'Acak Token'], ['del', 'Hapus', 1]], soal: [['del', 'Hapus', 1]], pelanggaran: [['kunci', 'Buka Kunci'], ['del', 'Hapus', 1]], monitoring: [['buka', 'Buka Ulang']] };
+const ACT = { siswa: [['del', 'Hapus', 1]], guru: [['edit', 'Edit'], ['del', 'Hapus', 1]], sesi: [['edit', 'Edit'], ['tog', ''], ['acak', 'Acak Token'], ['del', 'Hapus', 1]], soal: [['del', 'Hapus', 1]], pelanggaran: [['kunci', 'Buka Kunci'], ['del', 'Hapus', 1]], monitoring: [['reset', 'Reset']], rekap: [['reset', 'Reset'], ['hrek', 'Hapus', 1]] };
 function tbody(p) { // render maks. 200 baris; tombol aksi memakai indeks baris (tanpa escape string di onclick)
   const q = ($('sq') ? $('sq').value : '').toLowerCase(), si = S.cols.indexOf('Status'), pi = S.cols.indexOf('Peran'), adm = S.u.peran === 'Admin';
   S.fr = S.rows.filter(r => !q || r.join(' ').toLowerCase().includes(q));
   $('cnt').textContent = S.fr.length > 200 ? `Menampilkan 200 dari ${S.fr.length} data — gunakan pencarian` : S.fr.length + ' data';
   const btn = (r, i, a) => `<button class="btn-g act ${a[2] ? 'dg' : ''}" onclick="rowAct('${a[0]}',${i})">${a[0] === 'tog' ? (r[si] === 'Aktif' ? 'Nonaktifkan' : 'Aktifkan') : a[1]}</button>`;
   $('tb').innerHTML = S.fr.slice(0, 200).map((r, i) => `<tr>${r.map((c, x) => `<td>${x === si ? bd(c) : esc(String(c).length > 70 ? String(c).slice(0, 70) + '…' : c)}</td>`).join('')}${
-    ACT[p] ? `<td class="nw">${ACT[p].filter(a => (adm || ['kunci', 'acak', 'buka'].includes(a[0])) && !(p === 'guru' && r[pi] !== 'Guru')).map(a => btn(r, i, a)).join(' ')}</td>` : ''}</tr>`).join('') || `<tr><td colspan="${S.cols.length + 1}" class="mut">Tidak ada data.</td></tr>`;
+    ACT[p] ? `<td class="nw">${ACT[p].filter(a => (adm || ['kunci', 'acak', 'buka', 'reset', 'hrek'].includes(a[0])) && !(p === 'guru' && r[pi] !== 'Guru')).map(a => btn(r, i, a)).join(' ')}</td>` : ''}</tr>`).join('') || `<tr><td colspan="${S.cols.length + 1}" class="mut">Tidak ada data.</td></tr>`;
 }
 // ── Excel: template, import, export (SheetJS, di browser) ──
 const xl = () => typeof XLSX !== 'undefined' || (toast('Pustaka Excel belum termuat, coba lagi sebentar.', 'err'), false);
@@ -284,7 +288,8 @@ function rowAct(a, i) {
   if (a === 'del') return hapusBaris(p, r);
   if (a === 'edit') return p === 'guru' ? formGuru(r) : formSesi(r);
   if (a === 'acak') return acak(g('ID_Sesi'));
-  if (a === 'buka') return buka(g('ID_Sesi'), String(g('NISN')));
+  if (a === 'buka' || a === 'reset') return resetHasil(String(g('ID_Sesi')), String(g('NISN')), g('Nama'), false);
+  if (a === 'hrek') return resetHasil(String(g('ID_Sesi')), String(g('NISN')), g('Nama'), true);
   if (a === 'kunci') return kunci(g('ID_Sesi'), String(g('NISN')));
   if (a === 'tog') { const si = S.cols.indexOf('Status'); r[si] = r[si] === 'Aktif' ? 'Ditutup' : 'Aktif'; tbody(p); api('statusSesi', [S.tok, g('ID_Sesi')], (x, m) => toast(m, 'ok'), true, m => { toast(m, 'err'); reload(p); }); }
 }
@@ -320,6 +325,18 @@ function buka(id, nisn) { // optimistic: baris hilang seketika, server menyusul 
     ['monitoring', 'rekap'].forEach(x => { if (S.cache[x]) S.cache[x].rows = S.cache[x].rows.filter(keep); }); tbody(S.page); toast('Akses dibuka ulang.', 'ok');
     api('bukaUlang', [S.tok, id, nisn], null, true, m => { toast(m, 'err'); load(S.page); });
   });
+}
+
+/** Reset / Hapus hasil satu peserta agar bisa mengerjakan ulang. Menunggu server (loading bar) lalu baris hilang dari tabel. */
+function resetHasil(id, nisn, nama, hapus) {
+  const isi = `${nama} (${nisn}) · sesi ${id}. ` + (hapus
+    ? 'Skor, jawaban, dan catatan pelanggaran peserta pada sesi ini dihapus permanen. Peserta dapat mengerjakan dari awal dengan token sesi.'
+    : 'Skor dan jawaban dihapus; catatan pelanggaran tetap tersimpan sebagai arsip. Peserta dapat mengerjakan dari awal dengan token sesi.');
+  dlg(hapus ? 'Hapus hasil peserta ini?' : 'Reset hasil peserta ini?', isi, () => api(hapus ? 'hapusHasil' : 'resetPeserta', [S.tok, id, nisn], (d, m) => {
+    const ci = S.cols.indexOf('ID_Sesi'), ni = S.cols.indexOf('NISN'), keep = r => !(String(r[ci]) === id && String(r[ni]) === nisn);
+    S.rows = S.rows.filter(keep); ['monitoring', 'rekap'].forEach(x => { if (S.cache[x]) S.cache[x].rows = S.cache[x].rows.filter(keep); });
+    delete S.cache.overview; if (hapus) delete S.cache.pelanggaran; tbody(S.page); toast(m, 'ok');
+  }, false, m => toast(m, 'err')));
 }
 
 // ── Anti-nyontek (sisi klien; penegakan kunci ada di server) ──
