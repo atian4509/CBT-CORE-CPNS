@@ -66,7 +66,7 @@ function openGate() { $('gN').textContent = S.u.nama; $('gK').textContent = 'No.
 function cekTokenUI() {
   api('cekToken', [S.tok, $('tk').value], d => {
     S.ses = d;
-    $('gI').innerHTML = `<div class="gl in"><b>${esc(d.mapel)}</b><div class="mut small">${d.durasi} menit · ${d.jumlah} soal</div><div class="mut small">TWK ${d.komposisi.TWK} · TIU ${d.komposisi.TIU} · TKP ${d.komposisi.TKP}</div>
+    $('gI').innerHTML = `<div class="gl in"><b>${esc(d.mapel)}</b><div class="mut small">${d.durasi} menit · ${d.jumlah} soal</div><div class="mut small">TWK ${d.komposisi.TWK} · TIU ${d.komposisi.TIU} · TKP ${d.komposisi.TKP}</div>${d.mulai || d.selesai ? `<div class=\"mut small\">Jadwal: ${fmtJ(d.mulai)} – ${fmtJ(d.selesai)} WIB</div>` : ''}
       <button class="btn-p w-100 mt-3" onclick="mulai()">Mulai Kerjakan Ujian <i class="bi bi-arrow-right"></i></button></div>`;
   });
 }
@@ -199,13 +199,14 @@ function table(p, d) {
   tbody(p);
 }
 let _st; const srch = p => { clearTimeout(_st); _st = setTimeout(() => tbody(p), 250); }; // debounce pencarian
+const fmtJ = s => { const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2})$/.exec(String(s || '')); return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}` : '—'; }; // yyyy-MM-dd HH:mm → dd/MM/yyyy HH:mm
 const ACT = { siswa: [['del', 'Hapus', 1]], guru: [['edit', 'Edit'], ['del', 'Hapus', 1]], sesi: [['edit', 'Edit'], ['tog', ''], ['acak', 'Acak Token'], ['del', 'Hapus', 1]], soal: [['del', 'Hapus', 1]], pelanggaran: [['kunci', 'Buka Kunci'], ['del', 'Hapus', 1]], monitoring: [['reset', 'Reset']], rekap: [['reset', 'Reset'], ['hrek', 'Hapus', 1]] };
 function tbody(p) { // render maks. 200 baris; tombol aksi memakai indeks baris (tanpa escape string di onclick)
   const q = ($('sq') ? $('sq').value : '').toLowerCase(), si = S.cols.indexOf('Status'), pi = S.cols.indexOf('Peran'), adm = S.u.peran === 'Admin';
   S.fr = S.rows.filter(r => !q || r.join(' ').toLowerCase().includes(q));
   $('cnt').textContent = S.fr.length > 200 ? `Menampilkan 200 dari ${S.fr.length} data — gunakan pencarian` : S.fr.length + ' data';
   const btn = (r, i, a) => `<button class="btn-g act ${a[2] ? 'dg' : ''}" onclick="rowAct('${a[0]}',${i})">${a[0] === 'tog' ? (r[si] === 'Aktif' ? 'Nonaktifkan' : 'Aktifkan') : a[1]}</button>`;
-  $('tb').innerHTML = S.fr.slice(0, 200).map((r, i) => `<tr>${r.map((c, x) => `<td>${x === si ? bd(c) : esc(String(c).length > 70 ? String(c).slice(0, 70) + '…' : c)}</td>`).join('')}${
+  $('tb').innerHTML = S.fr.slice(0, 200).map((r, i) => `<tr>${r.map((c, x) => `<td>${x === si ? bd(c) : p === 'sesi' && (S.cols[x] === 'Mulai' || S.cols[x] === 'Selesai') ? esc(fmtJ(c)) : esc(String(c).length > 70 ? String(c).slice(0, 70) + '…' : c)}</td>`).join('')}${
     ACT[p] ? `<td class="nw">${ACT[p].filter(a => (adm || ['kunci', 'acak', 'buka', 'reset', 'hrek'].includes(a[0])) && !(p === 'guru' && r[pi] !== 'Guru')).map(a => btn(r, i, a)).join(' ')}</td>` : ''}</tr>`).join('') || `<tr><td colspan="${S.cols.length + 1}" class="mut">Tidak ada data.</td></tr>`;
 }
 // ── Excel: template, import, export (SheetJS, di browser) ──
@@ -260,9 +261,9 @@ function formSiswa() {
 }
 function formSesi(r) {
   const e = !!r, yn = x => x === true || String(x).toUpperCase() === 'TRUE' ? 'Ya' : 'Tidak';
-  frm(e ? 'Edit Sesi Ujian' : 'Tambah Sesi Ujian', [['id', 'ID Sesi (mis. SESI-02-FSK)', 'text', 0, e], ['mapel', 'Paket Soal (sama persis dengan Bank Soal)', 'text'], ['kelas', 'Instansi yang diizinkan (pisahkan koma; kosong = semua peserta)', 'text', 1], ['token', 'Token (kosong = acak)', 'text', 1], ['durasi', 'Durasi (menit)', 'number'], ['status', 'Status', 'select:Aktif|Ditutup'], ['acakSoal', 'Acak urutan soal', 'select:Ya|Tidak'], ['acakOpsi', 'Acak pilihan jawaban', 'select:Ya|Tidak']],
+  frm(e ? 'Edit Sesi Ujian' : 'Tambah Sesi Ujian', [['id', 'ID Sesi (mis. SESI-02-FSK)', 'text', 0, e], ['mapel', 'Paket Soal (sama persis dengan Bank Soal)', 'text'], ['kelas', 'Instansi yang diizinkan (pisahkan koma; kosong = semua peserta)', 'text', 1], ['token', 'Token (kosong = acak)', 'text', 1], ['durasi', 'Durasi (menit)', 'number'], ['mulai', 'Mulai (WIB; kosong = langsung bisa)', 'datetime-local', 1], ['selesai', 'Selesai (WIB; peserta baru tidak bisa mulai setelah ini; kosong = tanpa batas)', 'datetime-local', 1], ['status', 'Status', 'select:Aktif|Ditutup'], ['acakSoal', 'Acak urutan soal', 'select:Ya|Tidak'], ['acakOpsi', 'Acak pilihan jawaban', 'select:Ya|Tidak']],
     d => api('simpanSesi', [S.tok, d, e], (x, m) => { toast(m, 'ok'); reload('sesi'); }),
-    e ? { id: r[0], mapel: r[1], kelas: r[2], token: r[3], durasi: r[4], status: r[7], acakSoal: yn(r[8]), acakOpsi: yn(r[9]) } : { durasi: 100, status: 'Aktif', acakSoal: 'Ya', acakOpsi: 'Tidak' });
+    e ? { id: r[0], mapel: r[1], kelas: r[2], token: r[3], durasi: r[4], mulai: String(r[5] || '').replace(' ', 'T'), selesai: String(r[6] || '').replace(' ', 'T'), status: r[7], acakSoal: yn(r[8]), acakOpsi: yn(r[9]) } : { durasi: 100, status: 'Aktif', acakSoal: 'Ya', acakOpsi: 'Tidak' });
 }
 const KEYC = { siswa: ['NISN'], guru: ['ID'], sesi: ['ID_Sesi'], soal: ['ID_Soal'], pelanggaran: ['ID_Sesi', 'NISN', 'Jenis', 'Waktu'] };
 function hapusBaris(p, r) { // optimistic: baris hilang seketika, server menyusul
